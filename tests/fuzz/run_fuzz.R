@@ -1,16 +1,16 @@
-# Run artemis parameter-recovery fuzz tests for a time budget
+# Run a set number of artemis parameter-recovery fuzz replicates
 # Matt Espe
 # November 2026
 
 # Usage:
-#   Rscript tests/fuzz/run_fuzz.R --hours 48 --cores 10 --mode both \
+#   Rscript tests/fuzz/run_fuzz.R --iterations 500 --cores 10 --mode both \
 #       --models all --out fuzz_results
 #   Rscript tests/fuzz/run_fuzz.R --replay 123 --model lmer --mode calibration
 
 suppressPackageStartupMessages(library(artemis))
 library(parallel)
 
-fuzz_defaults = list(hours = "1", cores = as.character(max(1L, detectCores() - 4L)),
+fuzz_defaults = list(iterations = "500", cores = as.character(max(1L, detectCores() - 4L)),
                      mode = "both", models = "all", out = "fuzz_results",
                      seed_start = "1", chains = "4", iter = "1000",
                      replay = NA, model = NA)
@@ -39,7 +39,8 @@ expand_choice = function(x, all)
 }
 
 pending_tasks = function(seed, n, models, modes, out_dir)
-# the next n replicates with no result file, starting at seed
+# the next n replicates with no result file, starting at seed; the next
+# scan restarts at the last seed used, since it may have tasks left
 {
     tasks = NULL
     while(NROW(tasks) < n){
@@ -49,7 +50,8 @@ pending_tasks = function(seed, n, models, modes, out_dir)
         tasks = rbind(tasks, g[!done, ])
         seed = seed + 1L
     }
-    list(tasks = tasks, next_seed = seed)
+    tasks = tasks[seq_len(n), ]
+    list(tasks = tasks, next_seed = tasks$seed[n])
 }
 
 run_task = function(i, tasks, out_dir, chains, iter)
@@ -60,15 +62,18 @@ run_task = function(i, tasks, out_dir, chains, iter)
 }
 
 run_batches = function(opt, models, modes)
-# keeps launching batches until the time budget is spent
+# runs new replicates in batches until opt$iterations have been fit
 {
     cores = as.integer(opt$cores)
-    deadline = Sys.time() + as.numeric(opt$hours) * 3600
+    n_total = as.integer(opt$iterations)
+    if(is.na(n_total) || n_total < 1L)
+        stop("--iterations must be a positive integer")
     seed = as.integer(opt$seed_start)
     n_done = 0L
     dir.create(opt$out, recursive = TRUE, showWarnings = FALSE)
-    while(Sys.time() < deadline){
-        p = pending_tasks(seed, 4L * cores, models, modes, opt$out)
+    while(n_done < n_total){
+        p = pending_tasks(seed, min(4L * cores, n_total - n_done), models,
+                          modes, opt$out)
         seed = p$next_seed
         ok = mclapply(seq_len(nrow(p$tasks)), run_task, tasks = p$tasks,
                       out_dir = opt$out, chains = as.integer(opt$chains),

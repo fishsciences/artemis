@@ -56,17 +56,20 @@ package and its compiled models:
 R CMD INSTALL .
 ```
 
-Then start a run. This example runs for 48 hours on 10 cores and
-saves results in `fuzz_results/`:
+Then start a run. This example fits 500 replicates on 10 cores and
+saves results in `fuzz_results/`. That takes about 10 minutes. A
+weekend run on 10 cores fits roughly 100,000 replicates.
 
 ```
-Rscript tests/fuzz/run_fuzz.R --hours 48 --cores 10 --mode both --models all --out fuzz_results
+Rscript tests/fuzz/run_fuzz.R --iterations 500 --cores 10 --mode both --models all --out fuzz_results
 ```
 
 The options are:
 
-- `--hours`: the time budget. Each batch of fits started before the
-  deadline is allowed to finish.
+- `--iterations`: the number of new replicates to fit. Each replicate
+  is one simulated data set and one model fit. The default is 500.
+  Replicates cycle through the chosen models and modes, so each
+  combination gets about the same number.
 - `--cores`: the number of fits run at once. The default is the
   number of cores minus four.
 - `--mode`: `calibration`, `realistic`, or `both`.
@@ -78,9 +81,11 @@ The options are:
 
 Each replicate is saved as its own file, named by mode, model, and
 seed. Progress is written to `progress.log` in the results directory,
-one line per batch. A run that is stopped can be resumed with the same command,
-and finished replicates are skipped. CmdStan output files are deleted
-after each fit, so long runs do not fill the disk.
+one line per batch. Finished replicates are skipped when the same
+command is run again. A stopped run can therefore be resumed, and
+running the command a second time adds `--iterations` more
+replicates. CmdStan output files are deleted after each fit, so long
+runs do not fill the disk.
 
 A short version runs as part of `testthat` when `ARTEMIS_FUZZ=true`.
 It fits 30 calibration replicates per model by default. Set
