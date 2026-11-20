@@ -132,6 +132,13 @@ model_fit = eDNA_lmer(Cq ~ scale(Distance_m) + scale(Volume_mL) + (1|FilterID),
 summary(model_fit)
 ```
 
+### Parameter-recovery tests
+
+The package also has an optional, long-running test suite. It
+simulates data with known parameter values, fits each model, and
+checks that the fits recover those values. It is meant for runs of
+hours or days. See `tests/fuzz/README.md` for how to run it.
+
 
 ## Basic use
 
