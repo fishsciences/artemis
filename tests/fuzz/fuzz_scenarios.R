@@ -185,17 +185,24 @@ rand_sigma_truth = function(random, data, mode, count, rate)
     setNames(s, paste0("rand_sigma:", random$var, ":", random$group))
 }
 
-zinf_truth = function(zinf, mode)
+zinf_prior = function()
+# random settings for the nz_alpha prior in calibration mode
+{
+    normal(runif(1L, -1, 3), runif(1L, 0.5, 2))
+}
+
+zinf_truth = function(zinf, mode, prior)
 # nz_* is the logit probability of the non-zero component
 {
     if(is.null(zinf))
         return(numeric(0))
-    a = if(mode == "realistic") qlogis(1 - runif(1L, 0, 0.3)) else rnorm(1L)
+    a = if(mode == "realistic") qlogis(1 - runif(1L, 0, 0.3))
+        else rnorm(1L, prior$location, prior$scale)
     b = if(mode == "realistic") runif(1L, -1.5, 1.5) else rnorm(1L)
     c(nz_alpha = a, if(zinf == "z1") c("nz_beta:z1" = b))
 }
 
-scenario_priors = function(model, mode, prior, rate)
+scenario_priors = function(model, mode, prior, rate, zprior)
 # an empty list means the package defaults
 {
     if(mode == "realistic")
@@ -208,6 +215,8 @@ scenario_priors = function(model, mode, prior, rate)
                              autoscale = FALSE))
     if(is_random(model))
         p$prior_random_variance = exponential(rate)
+    if(is_zinf(model))
+        p$prior_zinf_intercept = zprior
     p
 }
 
@@ -219,13 +228,14 @@ draw_truth = function(model, mode, terms, data, std, upper)
     count = is_count(model)
     prior = fixed_prior(X, center, count)
     rate = runif(1L, 1, 4)
+    zprior = if(is_zinf(model)) zinf_prior()
     b = if(mode == "realistic")
             fixed_truth_realistic(X, center, if(count) 2 else 3)
         else rnorm(ncol(X), prior$loc, prior$sd)
     truth = c(setNames(b, fixed_labels(X)),
               sigma_truth(model, mode),
               rand_sigma_truth(terms$random, data, mode, count, rate),
-              zinf_truth(terms$zinf, mode))
+              zinf_truth(terms$zinf, mode, zprior))
     list(truth = truth, X = X,
-         priors = scenario_priors(model, mode, prior, rate))
+         priors = scenario_priors(model, mode, prior, rate, zprior))
 }

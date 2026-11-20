@@ -86,6 +86,9 @@ eDNA_lm = function(formula, data,
 ##' @param prior_random_variance the prior on the standard deviation
 ##'     of the random effects. Only \code{exponential()} is
 ##'     supported. Defaults to exponential distribution with rate 1.
+##' @param prior_zinf_intercept for the zero-inflated models, a normal
+##'     prior from \code{normal()} on the zero-inflation intercept,
+##'     i.e. the log-odds that a sample is not a structural zero.
 ##' @param priors named list such as created by
 ##'     \code{rstanarm::normal}. The list must contain elements named
 ##'     "location" and "scale", which are the location and scale for a
@@ -199,6 +202,7 @@ eDNA_zinf_lm = function(formula, data,
                         upper_Cq = 40,
                         prior_intercept = normal(location = -15, scale = 10),
                         priors = normal(),
+                        prior_zinf_intercept = normal(location = 0, scale = 1.5),
                         cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                         ...)
 {
@@ -210,6 +214,7 @@ eDNA_zinf_lm = function(formula, data,
                  upper_Cq = upper_Cq,
                  prior_intercept = prior_intercept,
                  priors = priors,
+                 prior_zinf_intercept = prior_zinf_intercept,
                  cache_dir = cache_dir,
                  ...)
 }
@@ -221,10 +226,11 @@ eDNA_zinf_lmer = function(formula, data,
                           prior_intercept = normal(location = -15, scale = 10),
                           priors = normal(),
                           prior_random_variance = exponential(),
+                          prior_zinf_intercept = normal(location = 0, scale = 1.5),
                           cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                           ...)
 {
-  
+
   # from lm
   eDNA_lm_shared(model_type = "zero_inf_lmer",
                  formula = formula, data = data,
@@ -234,6 +240,7 @@ eDNA_zinf_lmer = function(formula, data,
                  prior_intercept = prior_intercept,
                  priors = priors,
                  prior_random_variance = prior_random_variance,
+                 prior_zinf_intercept = prior_zinf_intercept,
                  cache_dir = cache_dir,
                  ...)
 }
@@ -293,9 +300,11 @@ eDNA_lm_shared = function(model_type,
                           prior_intercept = normal(location = -15, scale = 10),
                           priors = normal(),
                           prior_random_variance = exponential(),
+                          prior_zinf_intercept = normal(location = 0, scale = 1.5),
                           cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                           ...)
 {
+    check_zinf_prior(prior_zinf_intercept)
     md_pars = get_mod_funs(model_type, cache_dir)
     ml = md_pars$gen_fun(formula, data)
 
@@ -304,13 +313,25 @@ eDNA_lm_shared = function(model_type,
                           Cq_upper = upper_Cq,
                           prior_int = prior_intercept,
                           prior_b = priors, rand_sd = prior_random_variance)
+    md$prior_nz_int_mu = prior_zinf_intercept$location
+    md$prior_nz_int_sd = prior_zinf_intercept$scale
     fit = run_model(model = md_pars$mod,
                     data = md, ...)
     fit = load_slots_model(fit, model_type, formula, ml, md,
                            std_curve_alpha, std_curve_beta, upper_Cq)
     fit = as(fit, md_pars$model_class)
-    
+
     return(fit)
+}
+
+check_zinf_prior = function(prior)
+{
+    ok = is.list(prior) && identical(prior$dist, "normal") &&
+        length(prior$location) == 1L && length(prior$scale) == 1L &&
+        is.finite(prior$location) && is.finite(prior$scale) && prior$scale > 0
+    if(!ok)
+        stop("prior_zinf_intercept must be normal() with one location and ",
+             "one positive scale, e.g. normal(0, 1.5)")
 }
 
 # Put this here to allow us to easily swap out pieces later

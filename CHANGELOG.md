@@ -38,6 +38,15 @@ at zero and pulled the level means toward zero. A `priors` vector with
 one value per beta is still used as given. Results change for models
 without an intercept that use the default `priors`.
 
+The zero-inflated models have a new argument, `prior_zinf_intercept`,
+for the prior on the zero-inflation intercept (i.e. the log-odds that
+a sample is not a structural zero). The default is `normal(0, 1.5)`,
+which is close to flat on the probability scale. The prior was fixed
+at `normal(0, 1)` before, which pulled estimates toward half of the
+samples being structural zeros. Censored data say little about this
+parameter, so the prior has a large effect. Results change for
+`eDNA_zinf_lm()` and `eDNA_zinf_lmer()` with the default prior.
+
 The Stan models now share common code through include files in
 `inst/stan/include/`. The models are mathematically unchanged. A fit
 with a fixed seed can still give different draws than earlier versions

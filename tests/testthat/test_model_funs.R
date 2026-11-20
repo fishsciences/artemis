@@ -169,3 +169,11 @@ test_that("cache_dir is forwarded by every model function", {
     for(fit in fits)
         expect_error(suppressWarnings(fit()))
 })
+
+test_that("Zero-inflation intercept prior is checked before fitting", {
+    for(p in list(normal(c(0, 1), 1), normal(0, -1), normal(0, Inf), exponential()))
+        expect_error(eDNA_zinf_lm(Cq ~ Distance_m | 1, eDNA_data, 21.2, -1.5,
+                                  prior_zinf_intercept = p),
+                     "prior_zinf_intercept")
+    expect_silent(check_zinf_prior(normal(2, 1.5)))
+})

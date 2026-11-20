@@ -42,6 +42,7 @@ eDNA_zinf_lm(
   upper_Cq = 40,
   prior_intercept = normal(location = -15, scale = 10),
   priors = normal(),
+  prior_zinf_intercept = normal(location = 0, scale = 1.5),
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
 )
@@ -55,6 +56,7 @@ eDNA_zinf_lmer(
   prior_intercept = normal(location = -15, scale = 10),
   priors = normal(),
   prior_random_variance = exponential(),
+  prior_zinf_intercept = normal(location = 0, scale = 1.5),
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
 )
@@ -125,6 +127,10 @@ returned by \code{R_user_dir()}.}
 \item{prior_random_variance}{the prior on the standard deviation
 of the random effects. Only \code{exponential()} is
 supported. Defaults to exponential distribution with rate 1.}
+
+\item{prior_zinf_intercept}{for the zero-inflated models, a normal
+prior from \code{normal()} on the zero-inflation intercept,
+i.e. the log-odds that a sample is not a structural zero.}
 }
 \value{
 S4 object, with the following slots:
