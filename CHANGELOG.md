@@ -30,6 +30,14 @@ intercept was too low, the measurement error was too small, and the
 intercept was too high. Results from these two models, including
 `loo()`, will change for any data with censored rows.
 
+In a model without an intercept, such as `Cq ~ 0 + treatment + x`, the
+levels of the first factor take the place of the intercept. These
+coefficients now get the intercept prior, `prior_intercept`. Earlier
+versions gave them the default prior for the betas, which is centered
+at zero and pulled the level means toward zero. A `priors` vector with
+one value per beta is still used as given. Results change for models
+without an intercept that use the default `priors`.
+
 The Stan models now share common code through include files in
 `inst/stan/include/`. The models are mathematically unchanged. A fit
 with a fixed seed can still give different draws than earlier versions

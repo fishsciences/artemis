@@ -93,7 +93,10 @@ eDNA_lm = function(formula, data,
 ##'     value is provided, this value will be repeated for each
 ##'     beta. If \code{autoscale = TRUE}, the scale of the priors is
 ##'     scaled by the sd of the predictors similar to rstanarm handles
-##'     them.
+##'     them. In a model without an intercept, the levels of the first
+##'     factor take the place of the intercept and get
+##'     \code{prior_intercept} instead, unless one value per beta is
+##'     given.
 ##' @param cache_dir a directory which stores the Stan model code and
 ##'     compiled models when they were not compiled at install. See
 ##'     \code{compile_models()}. Can be set with the option

@@ -96,6 +96,34 @@ prep_priors = function(prior, x, y)
     return(prior)
 }
 
+spans_intercept = function(x, cols)
+# 0/1 indicators with exactly one 1 per row, i.e. a factor with all levels
+{
+    m = x[, cols, drop = FALSE]
+    all(m == 0 | m == 1) && all(rowSums(m) == 1)
+}
+
+level_columns = function(x)
+# without an intercept, R codes all levels of the first factor term,
+# wherever it sits in the formula; those columns stand in for it
+{
+    if(has_intercept(x) || !ncol(x))
+        return(character(0))
+    terms = split(seq_len(ncol(x)), attr(x, "assign"))
+    spans = vapply(terms, spans_intercept, logical(1), x = x)
+    if(any(spans)) colnames(x)[terms[[which(spans)[1]]]] else character(0)
+}
+
+level_priors = function(priors, prior_b, prior_int, cols, x)
+# give level columns the intercept prior unless the user set per-column priors
+{
+    i = match(cols, colnames(x))
+    if(!length(i) || length(prior_b$location) > 1L || length(prior_b$scale) > 1L)
+        return(priors)
+    priors$location[i] = prior_int$location
+    priors$scale[i] = prior_int$scale
+    priors
+}
 
 prep_data.lm = function(mod_list,
                         alpha, beta,
@@ -106,14 +134,16 @@ prep_data.lm = function(mod_list,
 
 {
     has_inter = has_intercept(mod_list$x)
+    lev = level_columns(mod_list$x)
     x = remove_intercept(mod_list$x)
     i = mod_list$y < Cq_upper
-    
+
     n_vars = if(is.null(ncol(x))) 0 else ncol(x)
-    
+
     # Convert to ln[eDNA] here to avoid thinking too hard in the model
     ln_eDNA = (mod_list$y - alpha) / beta
     priors = prep_priors(prior_b, x, ln_eDNA)
+    priors = level_priors(priors, prior_b, prior_int, lev, x)
 
     lower_bound = (Cq_upper - alpha) / beta
 
@@ -203,11 +233,13 @@ prep_data.count = function(mod_list,
 
 {
     has_inter = has_intercept(mod_list$x)
+    lev = level_columns(mod_list$x)
     x = remove_intercept(mod_list$x)
     ## i = mod_list$y < Cq_upper
     y = mod_list$y
 
     priors = prep_priors(prior_b, x, y)
+    priors = level_priors(priors, prior_b, prior_int, lev, x)
     n_vars = if(is.null(ncol(x))) 0 else ncol(x)
 
     if(any(y != round(y)))

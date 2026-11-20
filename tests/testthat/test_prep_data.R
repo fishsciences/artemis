@@ -101,3 +101,39 @@ test_that("Single observed or censored row reaches Stan as an array", {
                       prior_int = normal(), prior_b = normal())
     expect_false(is.null(dim(md$L)))
 })
+
+prep_levels = function(f, d, prior_b, gen = gen_model_list_lm,
+                       fun = prep_data.lm, prior_int = normal(-12, 4))
+{
+    fun(gen(f, d), 21, -1.5, Cq_upper = 40, prior_int = prior_int,
+        prior_b = prior_b, rand_sd = exponential())
+}
+
+test_that("Factor levels get the intercept prior when there is no intercept", {
+    set.seed(3)
+    d = data.frame(Cq = runif(24, 25, 40), count = rpois(24, 5), x = rnorm(24),
+                   trt = gl(3, 8), filt = gl(6, 4))
+    md = prep_levels(Cq ~ 0 + trt + x, d, normal())
+    expect_equal(as.vector(md$prior_mu), c(-12, -12, -12, 0))
+    expect_equal(as.vector(md$prior_sd)[1:3], rep(4, 3))
+    expect_equal(as.vector(md$prior_sd)[4],
+                 as.vector(prep_levels(Cq ~ trt + x, d, normal())$prior_sd)[3])
+    ## the factor need not be the first term
+    md = prep_levels(Cq ~ 0 + x + trt, d, normal())
+    expect_equal(as.vector(md$prior_mu), c(0, -12, -12, -12))
+    ## mixed model goes through the same path
+    md = prep_levels(Cq ~ 0 + trt + x + (1 | filt), d, normal(),
+                     gen_model_list_lmer, prep_data.lmer)
+    expect_equal(as.vector(md$prior_mu), c(-12, -12, -12, 0))
+    ## per-column priors are kept as given
+    md = prep_levels(Cq ~ 0 + trt + x, d, normal(1:4, 4:1, autoscale = FALSE))
+    expect_equal(as.vector(md$prior_mu), 1:4)
+    expect_equal(as.vector(md$prior_sd), 4:1)
+    ## models with an intercept, or no factor, are unchanged
+    md = prep_levels(Cq ~ trt + x, d, normal())
+    expect_equal(as.vector(md$prior_mu), c(0, 0, 0))
+    md = prep_levels(Cq ~ 0 + x, d, normal())
+    expect_equal(as.vector(md$prior_mu), 0)
+    md = prep_levels(count ~ 0 + trt, d, normal(), fun = prep_data.count)
+    expect_equal(as.vector(md$prior_mu), rep(-12, 3))
+})
