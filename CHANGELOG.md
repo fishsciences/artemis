@@ -20,6 +20,16 @@ The censored models no longer fail when the data have exactly one
 observed or one censored row. This affected the power simulations at
 random.
 
+The zero-inflated models, `eDNA_zinf_lm()` and `eDNA_zinf_lmer()`, now
+compute the likelihood of censored rows correctly. Each censored row
+is either a structural zero or a detection below the Cq limit, and
+the model weighs those two outcomes for each row. Earlier versions
+weighed them once for all censored rows together. That biased the
+estimates whenever the data had censored rows. The zero-inflation
+intercept was too low, the measurement error was too small, and the
+intercept was too high. Results from these two models, including
+`loo()`, will change for any data with censored rows.
+
 The Stan models now share common code through include files in
 `inst/stan/include/`. The models are mathematically unchanged. A fit
 with a fixed seed can still give different draws than earlier versions
