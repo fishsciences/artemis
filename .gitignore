@@ -20,6 +20,8 @@ Meta
 .env.*
 *.pem
 *credentials*
+# fuzz test output
+fuzz_results/
 # local Claude Code settings
 .claude/
 # sandbox /dev/null artifacts

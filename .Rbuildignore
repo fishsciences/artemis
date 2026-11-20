@@ -23,3 +23,5 @@ inst/stan/*.hpp$
 #src/*.*
 CHANGELOG.md
 ^\.github$
+^tests/fuzz$
+^fuzz_results$
