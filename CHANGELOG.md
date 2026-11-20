@@ -35,6 +35,20 @@ samples being structural zeros. Censored data say little about this
 parameter, so the prior has a large effect. Results change for
 `eDNA_zinf_lm()` and `eDNA_zinf_lmer()` with the default prior.
 
+The mixed models, `eDNA_lmer()`, `eDNA_zinf_lmer()`, and
+`eDNA_count_lmer()`, now sample with `adapt_delta = 0.95` by default,
+set through a new `adapt_delta` argument. Their random-effect standard
+deviations are hard to sample when a grouping factor has only a few
+levels. The higher value cuts the share of fits with divergent
+transitions by roughly half, less so for `eDNA_count_lmer()` with
+large counts. Fits take about a third longer, including in the power
+functions that use `eDNA_lmer()`.
+
+The Cq models now warn when 95% or more of the observations are at or
+above `upper_Cq`. Such data cannot separate a low concentration from a
+small measurement error, so the estimates depend mostly on the
+priors, and the sampler often reports divergent transitions.
+
 The Stan models now share common code through include files in
 `inst/stan/include/`. The models are mathematically unchanged. A fit
 with a fixed seed can still give different draws than earlier versions

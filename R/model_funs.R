@@ -63,6 +63,23 @@ eDNA_lm = function(formula, data,
 ##' \code{adapt_delta} to a larger value. If users continue to have
 ##' issues, additional control arguments can be passed to
 ##' \code{cmdstanr::sample} via the \code{...} argument.
+##'
+##' The mixed models use \code{adapt_delta = 0.95} by default, instead
+##' of the CmdStan default of 0.8. Their random-effect standard
+##' deviations are hard to sample when a grouping factor has only a few
+##' levels. The higher value reduces the divergent transitions this
+##' causes, at the cost of slower fits. Divergent transitions are more
+##' common in \code{eDNA_count_lmer} when counts are large. Grouping
+##' factors with fewer than about five levels give poorly estimated
+##' standard deviations, and a fixed effect is often the better choice
+##' for them.
+##'
+##' The Cq models warn when 95\% or more of the observations are at or
+##' above \code{upper_Cq}. Such data show only that the concentration is
+##' low. They cannot separate a low mean from a small measurement
+##' error, so the estimates depend mostly on the priors. The sampler
+##' often reports divergent transitions for these data, and increasing
+##' \code{adapt_delta} does not remove them.
 ##' 
 ##' @title Fit eDNA Model
 ##'
@@ -89,6 +106,8 @@ eDNA_lm = function(formula, data,
 ##' @param prior_zinf_intercept for the zero-inflated models, a normal
 ##'     prior from \code{normal()} on the zero-inflation intercept,
 ##'     i.e. the log-odds that a sample is not a structural zero.
+##' @param adapt_delta for the mixed models, the target acceptance
+##'     rate passed to \code{cmdstanr::sample}.
 ##' @param priors named list such as created by
 ##'     \code{rstanarm::normal}. The list must contain elements named
 ##'     "location" and "scale", which are the location and scale for a
@@ -149,6 +168,7 @@ eDNA_lmer = function(formula, data,
                      prior_intercept = normal(location = -15, scale = 10),
                      priors = normal(),
                      prior_random_variance = exponential(),
+                     adapt_delta = 0.95,
                      cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                      ...)
 {
@@ -161,6 +181,7 @@ eDNA_lmer = function(formula, data,
                    priors = priors,
                    prior_random_variance = prior_random_variance,
                    cache_dir = cache_dir,
+                   adapt_delta = adapt_delta,
                    ...)
 }
 
@@ -227,6 +248,7 @@ eDNA_zinf_lmer = function(formula, data,
                           priors = normal(),
                           prior_random_variance = exponential(),
                           prior_zinf_intercept = normal(location = 0, scale = 1.5),
+                          adapt_delta = 0.95,
                           cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                           ...)
 {
@@ -242,6 +264,7 @@ eDNA_zinf_lmer = function(formula, data,
                  prior_random_variance = prior_random_variance,
                  prior_zinf_intercept = prior_zinf_intercept,
                  cache_dir = cache_dir,
+                 adapt_delta = adapt_delta,
                  ...)
 }
 
@@ -273,10 +296,11 @@ eDNA_count_lmer = function(formula, data,
                            prior_intercept = normal(location = 3, scale = 5),
                            priors = normal(),
                            prior_random_variance = exponential(),
+                           adapt_delta = 0.95,
                            cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                            ...)
 {
-  
+
   # Several parameters are not used for the count model, but
   # we pass along dummy variables to re-use code
   eDNA_lm_shared(model_type = "countr",
@@ -287,6 +311,7 @@ eDNA_count_lmer = function(formula, data,
                  priors = priors,
                  prior_random_variance = prior_random_variance,
                  cache_dir = cache_dir,
+                 adapt_delta = adapt_delta,
                  ...)
 }
 
@@ -315,6 +340,7 @@ eDNA_lm_shared = function(model_type,
                           prior_b = priors, rand_sd = prior_random_variance)
     md$prior_nz_int_mu = prior_zinf_intercept$location
     md$prior_nz_int_sd = prior_zinf_intercept$scale
+    warn_censored(md)
     fit = run_model(model = md_pars$mod,
                     data = md, ...)
     fit = load_slots_model(fit, model_type, formula, ml, md,
@@ -332,6 +358,20 @@ check_zinf_prior = function(prior)
     if(!ok)
         stop("prior_zinf_intercept must be normal() with one location and ",
              "one positive scale, e.g. normal(0, 1.5)")
+}
+
+warn_censored = function(md, max_cens = 0.95)
+# with nearly all non-detects, a low mean and a small sigma_ln_eDNA fit
+# about equally well; count models have no censoring and are skipped
+{
+    n = md$N_obs + md$N_cens
+    if(!length(n) || md$N_cens / n < max_cens)
+        return(invisible(FALSE))
+    warning(sprintf(paste("%d of %d observations (%.0f%%) are at or above upper_Cq.",
+                          "Estimates will depend mostly on the priors, and the",
+                          "sampler may report divergent transitions."),
+                    md$N_cens, n, 100 * md$N_cens / n), call. = FALSE)
+    invisible(TRUE)
 }
 
 # Put this here to allow us to easily swap out pieces later

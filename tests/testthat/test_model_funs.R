@@ -177,3 +177,25 @@ test_that("Zero-inflation intercept prior is checked before fitting", {
                      "prior_zinf_intercept")
     expect_silent(check_zinf_prior(normal(2, 1.5)))
 })
+
+test_that("Mixed models default to adapt_delta = 0.95", {
+    for(f in list(eDNA_lmer, eDNA_zinf_lmer, eDNA_count_lmer))
+        expect_equal(formals(f)$adapt_delta, 0.95)
+    skip_on_cran()
+    m = eDNA_lmer(Cq ~ Distance_m + (1|FilterID), eDNA_data, 21.2, -1.5,
+                  chains = 1L, refresh = 0L, show_messages = FALSE)
+    expect_equal(m@fit$metadata()$adapt_delta, 0.95)
+})
+
+test_that("Warn when nearly all observations are censored", {
+    expect_warning(warn_censored(list(N_obs = 4L, N_cens = 96L)),
+                   "96 of 100 observations")
+    expect_false(warn_censored(list(N_obs = 10L, N_cens = 90L)))
+    expect_false(warn_censored(list(N = 50L, y = 1:50))) # count model data
+    # the warning comes before sampling
+    local_mocked_bindings(run_model = function(...) stop("no sampling"))
+    d = eDNA_data
+    d$Cq = c(30, 31, 32, rep(40, nrow(d) - 3L))
+    expect_warning(expect_error(eDNA_lm(Cq ~ 1, d, 21.2, -1.5), "no sampling"),
+                   "177 of 180 observations")
+})

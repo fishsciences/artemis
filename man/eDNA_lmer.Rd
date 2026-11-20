@@ -30,6 +30,7 @@ eDNA_lmer(
   prior_intercept = normal(location = -15, scale = 10),
   priors = normal(),
   prior_random_variance = exponential(),
+  adapt_delta = 0.95,
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
 )
@@ -57,6 +58,7 @@ eDNA_zinf_lmer(
   priors = normal(),
   prior_random_variance = exponential(),
   prior_zinf_intercept = normal(location = 0, scale = 1.5),
+  adapt_delta = 0.95,
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
 )
@@ -77,6 +79,7 @@ eDNA_count_lmer(
   prior_intercept = normal(location = 3, scale = 5),
   priors = normal(),
   prior_random_variance = exponential(),
+  adapt_delta = 0.95,
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
 )
@@ -127,6 +130,9 @@ returned by \code{R_user_dir()}.}
 \item{prior_random_variance}{the prior on the standard deviation
 of the random effects. Only \code{exponential()} is
 supported. Defaults to exponential distribution with rate 1.}
+
+\item{adapt_delta}{for the mixed models, the target acceptance
+rate passed to \code{cmdstanr::sample}.}
 
 \item{prior_zinf_intercept}{for the zero-inflated models, a normal
 prior from \code{normal()} on the zero-inflation intercept,
@@ -202,6 +208,23 @@ warnings can be resolved by increasing the tuning parameter
 \code{adapt_delta} to a larger value. If users continue to have
 issues, additional control arguments can be passed to
 \code{cmdstanr::sample} via the \code{...} argument.
+
+The mixed models use \code{adapt_delta = 0.95} by default, instead
+of the CmdStan default of 0.8. Their random-effect standard
+deviations are hard to sample when a grouping factor has only a few
+levels. The higher value reduces the divergent transitions this
+causes, at the cost of slower fits. Divergent transitions are more
+common in \code{eDNA_count_lmer} when counts are large. Grouping
+factors with fewer than about five levels give poorly estimated
+standard deviations, and a fixed effect is often the better choice
+for them.
+
+The Cq models warn when 95\% or more of the observations are at or
+above \code{upper_Cq}. Such data show only that the concentration is
+low. They cannot separate a low mean from a small measurement
+error, so the estimates depend mostly on the priors. The sampler
+often reports divergent transitions for these data, and increasing
+\code{adapt_delta} does not remove them.
 }
 
 \examples{
