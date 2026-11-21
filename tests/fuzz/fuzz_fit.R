@@ -12,7 +12,8 @@ fit_fun = function(model)
            count_lm = eDNA_count_lm, count_lmer = eDNA_count_lmer)
 }
 
-fit_args = function(sc, chains, iter, output_dir, seed)
+fit_args = function(sc, chains, iter, output_dir, seed, centered = NA)
+# centered: NA uses the package default; otherwise "auto", TRUE or FALSE
 {
     args = list(formula = sc$formula, data = sc$data,
                 chains = chains, parallel_chains = 1L,
@@ -23,6 +24,8 @@ fit_args = function(sc, chains, iter, output_dir, seed)
         args = c(args, list(std_curve_alpha = sc$std_alpha,
                             std_curve_beta = sc$std_beta,
                             upper_Cq = sc$upper_Cq))
+    if(is_random(sc$model) && !is.na(centered))
+        args$random_centered = centered
     c(args, sc$priors)
 }
 
@@ -58,10 +61,9 @@ param_summary = function(draws, truth, n_rank = 99L)
                z = (m - truth) / s, row.names = NULL)
 }
 
-fit_diagnostics = function(fit, stan_names)
+fit_diagnostics = function(fit, s)
 {
     ds = fit@fit$diagnostic_summary(quiet = TRUE)
-    s = fit@fit$summary(variables = stan_names, "rhat", "ess_bulk")
     c(divergent = sum(ds$num_divergent), treedepth = sum(ds$num_max_treedepth),
       max_rhat = max(s$rhat, na.rm = TRUE),
       min_ess = min(s$ess_bulk, na.rm = TRUE))
@@ -82,30 +84,37 @@ recover_params = function(fit, truth)
     draws = unclass(fit@fit$draws(format = "draws_matrix"))
     stan_names = grep(fuzz_params_re, colnames(draws), value = TRUE)
     draws = draws[, stan_names, drop = FALSE]
-    colnames(draws) = stan_labels(stan_names, fit)
-    check_labels(colnames(draws), names(truth))
-    list(params = param_summary(draws, truth),
-         diag = fit_diagnostics(fit, stan_names))
+    labels = stan_labels(stan_names, fit)
+    colnames(draws) = labels
+    check_labels(labels, names(truth))
+    s = fit@fit$summary(variables = stan_names, "rhat", "ess_bulk")
+    p = param_summary(draws, truth)
+    i = match(stan_names[match(p$label, labels)], s$variable)
+    p$rhat = s$rhat[i]
+    p$ess = s$ess_bulk[i]
+    list(params = p, diag = fit_diagnostics(fit, s),
+         centered = fit@random_centered)
 }
 
-fit_scenario = function(sc, seed, chains = 4L, iter = 1000L,
+fit_scenario = function(sc, seed, chains = 4L, iter = 1000L, centered = NA,
                         output_dir = tempfile("fuzz_"))
 # fit and summarize; CmdStan CSV files are removed afterwards
 {
     dir.create(output_dir, recursive = TRUE)
     on.exit(unlink(output_dir, recursive = TRUE))
-    fit = suppressMessages(suppressWarnings(
-        do.call(fit_fun(sc$model), fit_args(sc, chains, iter, output_dir, seed))))
+    args = fit_args(sc, chains, iter, output_dir, seed, centered)
+    fit = suppressMessages(suppressWarnings(do.call(fit_fun(sc$model), args)))
     recover_params(fit, sc$truth)
 }
 
-run_replicate = function(seed, model, mode, chains = 4L, iter = 1000L)
+run_replicate = function(seed, model, mode, chains = 4L, iter = 1000L,
+                         centered = NA)
 # one simulate-fit-summarize cycle; errors are returned, not thrown
 {
     set.seed(seed)
     sc = make_scenario(model, mode)
     t0 = proc.time()[["elapsed"]]
-    res = tryCatch(fit_scenario(sc, seed, chains, iter),
+    res = tryCatch(fit_scenario(sc, seed, chains, iter, centered),
                    error = conditionMessage)
     err = if(is.character(res)) res else NA_character_
     list(seed = seed, model = model, mode = mode,
@@ -114,6 +123,7 @@ run_replicate = function(seed, model, mode, chains = 4L, iter = 1000L)
          cens = if(is_count(model)) NA else mean(sc$data$Cq >= sc$upper_Cq),
          scenario = sc, error = err,
          params = if(is.na(err)) res$params, diag = if(is.na(err)) res$diag,
+         centered = if(is.na(err)) res$centered,
          seconds = proc.time()[["elapsed"]] - t0)
 }
 
