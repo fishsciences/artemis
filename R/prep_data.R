@@ -34,6 +34,38 @@ add_rand_components = function(mod_list, model_data, rand_sd)
     model_data
 }
 
+centering_score = function(md)
+# per random-effect term: data precision of a typical effect, times the
+# prior mean sd squared, i.e. how much more the data say about each
+# effect than the prior does
+{
+    if(is.null(md$y_obs)){
+        # count models: a log count has variance of about 1 / count
+        x = md$X_r
+        w = md$y + 0.5
+    } else {
+        x = md$X_obs_r
+        v = if(length(md$y_obs) > 1L) var(as.vector(md$y_obs)) else NA
+        w = if(is.na(v) || v <= 0) 0 else 1 / v
+    }
+    prec = colSums(w * x^2)
+    as.vector(tapply(prec, md$group, median)) / md$rand_sd^2
+}
+
+choose_centered = function(md, random_centered = "auto", threshold = 15)
+# 1 = centered, 0 = non-centered, one per random-effect term; in the fuzz
+# tests, centered gave more ESS per second above a score of about 12-23
+{
+    n = md$N_grp
+    if(identical(random_centered, "auto"))
+        return(as.array(as.integer(centering_score(md) > threshold)))
+    if(!is.logical(random_centered) || anyNA(random_centered) ||
+       !(length(random_centered) %in% c(1L, n)))
+        stop("random_centered must be \"auto\", TRUE, FALSE, or one TRUE/FALSE ",
+             "per random-effect term (", n, " here)")
+    as.array(as.integer(rep_len(random_centered, n)))
+}
+
 prep_data.sim = function(mod_list,
                          alpha, beta,
                          Cq_sd, betas, p_zero,

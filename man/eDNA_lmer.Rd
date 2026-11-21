@@ -30,6 +30,7 @@ eDNA_lmer(
   prior_intercept = normal(location = -15, scale = 10),
   priors = normal(),
   prior_random_variance = exponential(),
+  random_centered = "auto",
   adapt_delta = 0.95,
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
@@ -58,6 +59,7 @@ eDNA_zinf_lmer(
   priors = normal(),
   prior_random_variance = exponential(),
   prior_zinf_intercept = normal(location = 0, scale = 1.5),
+  random_centered = "auto",
   adapt_delta = 0.95,
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
@@ -79,6 +81,7 @@ eDNA_count_lmer(
   prior_intercept = normal(location = 3, scale = 5),
   priors = normal(),
   prior_random_variance = exponential(),
+  random_centered = "auto",
   adapt_delta = 0.95,
   cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
   ...
@@ -130,6 +133,10 @@ returned by \code{R_user_dir()}.}
 \item{prior_random_variance}{the prior on the standard deviation
 of the random effects. Only \code{exponential()} is
 supported. Defaults to exponential distribution with rate 1.}
+
+\item{random_centered}{for the mixed models, \code{"auto"},
+\code{TRUE}, \code{FALSE}, or one \code{TRUE}/\code{FALSE} per
+random-effect term. See the Random effects section.}
 
 \item{adapt_delta}{for the mixed models, the target acceptance
 rate passed to \code{cmdstanr::sample}.}
@@ -195,6 +202,20 @@ standard deviation, and the effects within a term sum to zero. A
 block such as \code{(1 + x | site)} is fit without a correlation
 between the intercepts and slopes. It is the same model as
 \code{(1 + x || site)}.
+
+Each term can be sampled in one of two equivalent forms. The
+non-centered form samples standardized effects and scales them by
+the term's standard deviation. It works well when each level has
+little data. The centered form samples the effects directly. It
+works well when each level has a lot of data, such as large counts
+or many observations per level. Using the wrong form for a term
+slows sampling and causes divergent transitions, but the model is
+the same either way. With \code{random_centered = "auto"}, each
+term is centered when the data on a typical level carry at least 15
+times the information of the prior on the standard deviation. In
+simulations, that is about where the centered form starts to sample
+faster. The choice made for each term is stored in the
+\code{random_centered} slot of the fit.
 }
 
 \section{Diagnosing warning and error messages}{

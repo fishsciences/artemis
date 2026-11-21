@@ -32,6 +32,7 @@ test_that("Fit the model with simple data",{
     expect_true(all(slotNames(ans) %in% c("ln_conc", "Cq_star", "intercept", "betas",
                                           "sigma_ln_eDNA", "formula", "x", "xz",
                                           "random_names", "random_groups",
+                                          "random_centered",
                                           "std_curve_alpha", "std_curve_beta",
                                           "upper_Cq", "fit")))
 
@@ -44,6 +45,7 @@ test_that("Fit the model with simple data",{
     expect_true(all(slotNames(ans) %in% c("ln_conc", "Cq_star", "intercept","betas",
                                           "sigma_ln_eDNA", "formula", "x", "xz",
                                           "random_names", "random_groups",
+                                          "random_centered",
                                           "std_curve_alpha", "std_curve_beta",
                                           "upper_Cq", "fit")))
 
@@ -185,6 +187,20 @@ test_that("Mixed models default to adapt_delta = 0.95", {
     m = eDNA_lmer(Cq ~ Distance_m + (1|FilterID), eDNA_data, 21.2, -1.5,
                   chains = 1L, refresh = 0L, show_messages = FALSE)
     expect_equal(m@fit$metadata()$adapt_delta, 0.95)
+})
+
+test_that("Centered and non-centered random effects give the same model", {
+    skip_on_cran()
+    s = NULL
+    for(cen in c(TRUE, FALSE)){
+        m = eDNA_lmer(Cq ~ Distance_m + (1|FilterID), eDNA_data, 21.2, -1.5,
+                      random_centered = cen, seed = 1, chains = 2L,
+                      refresh = 0L, show_messages = FALSE)
+        expect_equal(unname(m@random_centered), cen)
+        s = cbind(s, m@fit$summary(c("rand_sigma", "sigma_ln_eDNA"), "mean")$mean)
+    }
+    # same posterior up to Monte Carlo error
+    expect_true(all(abs(s[, 1] - s[, 2]) / s[, 2] < 0.1))
 })
 
 test_that("Warn when nearly all observations are censored", {

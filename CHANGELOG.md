@@ -44,6 +44,16 @@ transitions by roughly half, less so for `eDNA_count_lmer()` with
 large counts. Fits take about a third longer, including in the power
 functions that use `eDNA_lmer()`.
 
+The mixed models have a new argument, `random_centered`, that chooses
+how each random-effect term is sampled. The non-centered form, which
+earlier versions always used, works well when each level has little
+data. The centered form works well when each level has a lot of data,
+such as large counts or many observations per level. Both forms give
+the same model. The default, `"auto"`, picks a form for each term from
+the data and the prior on the standard deviation. `TRUE` or `FALSE`
+forces one form. The choice for each term is stored in the new
+`random_centered` slot of the fit.
+
 The Cq models now warn when 95% or more of the observations are at or
 above `upper_Cq`. Such data cannot separate a low concentration from a
 small measurement error, so the estimates depend mostly on the

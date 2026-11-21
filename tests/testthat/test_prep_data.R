@@ -137,3 +137,31 @@ test_that("Factor levels get the intercept prior when there is no intercept", {
     md = prep_levels(count ~ 0 + trt, d, normal(), fun = prep_data.count)
     expect_equal(as.vector(md$prior_mu), rep(-12, 3))
 })
+
+test_that("Centering is chosen per random-effect term", {
+    set.seed(4)
+    # 40 filters with 2 rows each, nested in 4 sites with 20 rows each
+    d = data.frame(Cq = runif(80, 30, 36), count = rpois(80, 200),
+                   filt = gl(40, 2), site = gl(4, 20))
+    md = prep_levels(Cq ~ (1 | filt) + (1 | site), d, normal(),
+                     gen_model_list_lmer, prep_data.lmer)
+    s = setNames(centering_score(md), gen_model_list_lmer(
+        Cq ~ (1 | filt) + (1 | site), d)$group_names)
+    expect_gt(s[["(Intercept):site"]], s[["(Intercept):filt"]])
+    expect_equal(as.vector(choose_centered(md)), as.integer(s > 15))
+    expect_equal(as.vector(choose_centered(md, threshold = 0)), c(1L, 1L))
+    ## a wider prior on the sd raises every score
+    md2 = prep_levels(Cq ~ (1 | filt) + (1 | site), d, normal(),
+                      gen_model_list_lmer, prep_data.lmer)
+    md2$rand_sd = md$rand_sd / 2
+    expect_equal(centering_score(md2), 4 * centering_score(md))
+    ## large counts make every term informative
+    mc = prep_levels(count ~ (1 | filt) + (1 | site), d, normal(),
+                     gen_model_list_lmer, prep_data.countr)
+    expect_true(all(choose_centered(mc) == 1L))
+    ## explicit choices
+    expect_equal(as.vector(choose_centered(md, FALSE)), c(0L, 0L))
+    expect_equal(as.vector(choose_centered(md, c(TRUE, FALSE))), c(1L, 0L))
+    for(bad in list("yes", NA, c(TRUE, FALSE, TRUE), 1))
+        expect_error(choose_centered(md, bad), "random_centered")
+})
