@@ -208,17 +208,23 @@ between the intercepts and slopes. It is the same model as
 
 Each term can be sampled in one of two equivalent forms. The
 non-centered form samples standardized effects and scales them by
-the term's standard deviation. It works well when each level has
-little data. The centered form samples the effects directly. It
-works well when each level has a lot of data, such as large counts
-or many observations per level. Using the wrong form for a term
-slows sampling and causes divergent transitions, but the model is
-the same either way. With \code{random_centered = "auto"}, each
-term is centered when the data on a typical level carry more than
-15 times the information of the prior on the standard deviation. In
-simulations, that is about where the centered form starts to sample
-faster. The choice made for each term is stored in the
-\code{random_centered} slot of the fit.
+the term's standard deviation. It works well when the data on each
+level are weak compared with how much the levels differ. The
+centered form samples the effects directly. It works well when the
+data on each level are strong compared with how much the levels
+differ, such as large counts or many observations per level for
+levels that differ a lot. Using the wrong form for a term slows
+sampling and causes divergent transitions, but the model is the
+same either way.
+
+With \code{random_centered = "auto"}, each term is centered when
+the data on a typical level carry more than 15 times the
+information that the spread of the effects does. The spread comes
+from a quick fit of the same random effects with \code{lme4},
+leaving out censored values. If that fit fails, the prior mean of
+the standard deviation is used instead. In simulations, this cutoff
+gave the fewest divergent transitions. The choice made for each
+term is stored in the \code{random_centered} slot of the fit.
 
 \code{TRUE} or \code{FALSE} forces one form for every term. To set
 the form for some terms only, name the values by grouping factor,

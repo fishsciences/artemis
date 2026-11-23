@@ -55,13 +55,16 @@ importFrom(graphics,
   segments
 )
 importFrom(lme4,
+  VarCorr,
   lFormula,
+  lmer,
   lmerControl,
   ranef
 )
 importFrom(loo,waic)
 importFrom(reformulas,nobars)
 importFrom(stats,
+  as.formula,
   delete.response,
   dpois,
   formula,
@@ -72,7 +75,8 @@ importFrom(stats,
   quantile,
   rnorm,
   sd,
-  terms
+  terms,
+  var
 )
 importFrom(tools,
   R_user_dir,

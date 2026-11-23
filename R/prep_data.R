@@ -34,27 +34,75 @@ add_rand_components = function(mod_list, model_data, rand_sd)
     model_data
 }
 
-centering_score = function(md)
-# per random-effect term: data precision of a typical effect, times the
-# prior mean sd squared, i.e. how much more the data say about each
-# effect than the prior does
+centering_score = function(md, est = rand_sd_fit(md))
+# per random-effect term: data precision of a typical effect times the
+# term's sd squared, i.e. how much more the data say about each effect
+# than the spread of the effects does. The sd and residual variance come
+# from a quick lme4 fit; without one, the prior mean sd and the total
+# variance stand in, which overstate the score when the sd is small
 {
-    if(is.null(md$y_obs)){
-        # count models: a log count has variance of about 1 / count
-        x = md$X_r
-        w = md$y + 0.5
-    } else {
-        x = md$X_obs_r
-        v = if(length(md$y_obs) > 1L) var(as.vector(md$y_obs)) else NA
-        w = if(is.na(v) || v <= 0) 0 else 1 / v
+    wd = working_data(md)
+    resid_var = if(is.null(est)) wd$var else est$sigma^2
+    sds = if(is.null(est)) rep(1 / md$rand_sd, md$N_grp) else est$sd
+    prec = colSums(wd$w * wd$xr^2) / resid_var
+    as.vector(tapply(prec, md$group, median)) * sds^2
+}
+
+working_data = function(md)
+# log-scale response, relative precision weights, and design matrices; a
+# log count has variance of about 1 / count
+{
+    if(is.null(md$y_obs))
+        return(list(y = log(md$y + 0.5), w = md$y + 0.5, var = 1,
+                    x = md$X, xr = md$X_r))
+    v = if(md$N_obs > 1L) var(as.vector(md$y_obs)) else NA
+    list(y = as.vector(md$y_obs), w = rep(1, md$N_obs),
+         var = if(is.na(v) || v <= 0) Inf else v,
+         x = md$X_obs, xr = md$X_obs_r)
+}
+
+rand_sd_fit = function(md, wd = working_data(md))
+# quick lme4 fit with the same independent random terms; censored rows are
+# dropped. NULL if it fails, e.g. with too few observed rows
+{
+    if(length(wd$y) < 3L)
+        return(NULL)
+    d = term_frame(wd$xr, md$group)
+    d$y = wd$y
+    d$w = wd$w
+    if(ncol(wd$x))
+        d$X = wd$x
+    k = seq_len(md$N_grp)
+    f = paste("y ~", if(md$has_inter) "1" else "0", if(ncol(wd$x)) "+ X",
+              "+", paste0("(0 + v", k, " | f", k, ")", collapse = " + "))
+    ctrl = lmerControl(check.nobs.vs.nlev = "ignore", check.nobs.vs.nRE = "ignore",
+                       check.nlev.gtr.1 = "ignore", calc.derivs = FALSE)
+    fit = tryCatch(suppressMessages(suppressWarnings(
+        lmer(as.formula(f), d, weights = w, control = ctrl))), error = function(e) NULL)
+    if(is.null(fit))
+        return(NULL)
+    vc = VarCorr(fit)
+    list(sd = vapply(paste0("f", k), function(g) attr(vc[[g]], "stddev")[[1]], 1),
+         sigma = attr(vc, "sc"))
+}
+
+term_frame = function(xr, group)
+# one grouping factor and one covariate per random term, rebuilt from the
+# term's columns (an indicator, or a covariate times an indicator)
+{
+    d = data.frame(row = seq_len(nrow(xr)))
+    for(g in sort(unique(group))){
+        cols = xr[, group == g, drop = FALSE]
+        d[[paste0("f", g)]] = factor(max.col(abs(cols), ties.method = "first"))
+        d[[paste0("v", g)]] = rowSums(cols)
     }
-    prec = colSums(w * x^2)
-    as.vector(tapply(prec, md$group, median)) / md$rand_sd^2
+    d
 }
 
 choose_centered = function(md, ml, random_centered = "auto", threshold = 15)
 # 1 = centered, 0 = non-centered, one per random-effect term; in the fuzz
-# tests, centered gave more ESS per second above a score of about 12-23
+# tests, single-term fits never diverged centered above a score of 15, and
+# centered rand_sigma ESS per second wins from a score of about 2-5
 {
     user = match_centered(random_centered, ml$group_factor, ml$group_coef)
     auto = centering_score(md) > threshold

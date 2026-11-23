@@ -46,11 +46,12 @@ functions that use `eDNA_lmer()`.
 
 The mixed models have a new argument, `random_centered`, that chooses
 how each random-effect term is sampled. The non-centered form, which
-earlier versions always used, works well when each level has little
-data. The centered form works well when each level has a lot of data,
-such as large counts or many observations per level. Both forms give
-the same model. The default, `"auto"`, picks a form for each term from
-the data and the prior on the standard deviation. `TRUE` or `FALSE`
+earlier versions always used, works well when the data on each level
+are weak compared with how much the levels differ. The centered form
+works well when the data on each level are strong by that measure.
+Both forms give the same model. The default, `"auto"`, picks a form
+for each term from the data and a quick `lme4` estimate of the term's
+standard deviation. `TRUE` or `FALSE`
 forces one form. Values named by grouping factor, such as
 `c(site = TRUE)`, set the form for those terms and leave the rest to
 `"auto"`. The choice for each term is stored in the new
