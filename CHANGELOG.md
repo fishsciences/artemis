@@ -56,6 +56,14 @@ forces one form. Values named by grouping factor, such as
 `"auto"`. The choice for each term is stored in the new
 `random_centered` slot of the fit.
 
+The count models, `eDNA_count_lm()` and `eDNA_count_lmer()`, now
+start each chain near the data. CmdStan's default starting values
+could put the log mean in the hundreds when a predictor had large
+values, such as a distance in meters. The chains then failed to agree,
+with R-hat (a convergence measure) well above 1. Results change for
+count models with such predictors. A new `init` argument accepts other
+starting values.
+
 Mixed-model formulas with two or more terms on one grouping factor and
 another grouping factor, such as `Cq ~ (1 + x || site) + (1 | filter)`,
 no longer fail with an error about `dimnames`.

@@ -100,6 +100,17 @@ eDNA_lm = function(formula, data,
 ##' standard deviations, and a fixed effect is often the better choice
 ##' for them.
 ##'
+##' The count models start each chain near the data. The intercept
+##' starts close to the log of the mean count, and each coefficient
+##' starts small relative to the range of its predictor. CmdStan's
+##' default starting values can put the log mean in the hundreds when a
+##' predictor has large values. The sampler then cannot recover, and
+##' the chains disagree. This shows up as an R-hat (a convergence
+##' measure) well above 1. The starting values differ between chains
+##' but do not depend on R's random seed, so the \code{seed} argument
+##' alone still reproduces a fit. Pass \code{init} to use other
+##' starting values.
+##'
 ##' The Cq models warn when 95\% or more of the observations are at or
 ##' above \code{upper_Cq}. Such data show only that the concentration is
 ##' low. They cannot separate a low mean from a small measurement
@@ -134,6 +145,8 @@ eDNA_lm = function(formula, data,
 ##'     i.e. the log-odds that a sample is not a structural zero.
 ##' @param adapt_delta for the mixed models, the target acceptance
 ##'     rate passed to \code{cmdstanr::sample}.
+##' @param init starting values passed to \code{cmdstanr::sample}. See
+##'     the section on diagnosing warnings for the count-model default.
 ##' @param random_centered for the mixed models, \code{"auto"},
 ##'     \code{TRUE}, \code{FALSE}, or \code{TRUE}/\code{FALSE} named by
 ##'     grouping factor. See the Random effects section.
@@ -364,6 +377,7 @@ eDNA_lm_shared = function(model_type,
                           prior_zinf_intercept = normal(location = 0, scale = 1.5),
                           random_centered = "auto",
                           cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
+                          init = count_init(md, model_type),
                           ...)
 {
     check_zinf_prior(prior_zinf_intercept)
@@ -381,7 +395,7 @@ eDNA_lm_shared = function(model_type,
         md$centered = choose_centered(md, ml, random_centered)
     warn_censored(md)
     fit = run_model(model = md_pars$mod,
-                    data = md, ...)
+                    data = md, init = init, ...)
     fit = load_slots_model(fit, model_type, formula, ml, md,
                            std_curve_alpha, std_curve_beta, upper_Cq)
     fit = as(fit, md_pars$model_class)

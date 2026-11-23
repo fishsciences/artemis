@@ -144,6 +144,9 @@ rate passed to \code{cmdstanr::sample}.}
 \item{prior_zinf_intercept}{for the zero-inflated models, a normal
 prior from \code{normal()} on the zero-inflation intercept,
 i.e. the log-odds that a sample is not a structural zero.}
+
+\item{init}{starting values passed to \code{cmdstanr::sample}. See
+the section on diagnosing warnings for the count-model default.}
 }
 \value{
 S4 object, with the following slots:
@@ -251,6 +254,17 @@ common in \code{eDNA_count_lmer} when counts are large. Grouping
 factors with fewer than about five levels give poorly estimated
 standard deviations, and a fixed effect is often the better choice
 for them.
+
+The count models start each chain near the data. The intercept
+starts close to the log of the mean count, and each coefficient
+starts small relative to the range of its predictor. CmdStan's
+default starting values can put the log mean in the hundreds when a
+predictor has large values. The sampler then cannot recover, and
+the chains disagree. This shows up as an R-hat (a convergence
+measure) well above 1. The starting values differ between chains
+but do not depend on R's random seed, so the \code{seed} argument
+alone still reproduces a fit. Pass \code{init} to use other
+starting values.
 
 The Cq models warn when 95\% or more of the observations are at or
 above \code{upper_Cq}. Such data show only that the concentration is
