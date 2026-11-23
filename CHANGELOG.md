@@ -51,8 +51,14 @@ data. The centered form works well when each level has a lot of data,
 such as large counts or many observations per level. Both forms give
 the same model. The default, `"auto"`, picks a form for each term from
 the data and the prior on the standard deviation. `TRUE` or `FALSE`
-forces one form. The choice for each term is stored in the new
+forces one form. Values named by grouping factor, such as
+`c(site = TRUE)`, set the form for those terms and leave the rest to
+`"auto"`. The choice for each term is stored in the new
 `random_centered` slot of the fit.
+
+Mixed-model formulas with two or more terms on one grouping factor and
+another grouping factor, such as `Cq ~ (1 + x || site) + (1 | filter)`,
+no longer fail with an error about `dimnames`.
 
 The Cq models now warn when 95% or more of the observations are at or
 above `upper_Cq`. Such data cannot separate a low concentration from a

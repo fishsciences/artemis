@@ -81,7 +81,8 @@ The options are:
 - `--centered`: for the mixed models, `auto`, `TRUE`, or `FALSE`,
   passed to the `random_centered` argument. By default the package
   default is used. Forcing one form is useful for comparing the two
-  on the same seeds.
+  on the same seeds. Result file names do not include this setting,
+  so give each setting its own `--out` directory.
 
 Each replicate is saved as its own file, named by mode, model, and
 seed. Progress is written to `progress.log` in the results directory,

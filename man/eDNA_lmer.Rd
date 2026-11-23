@@ -135,8 +135,8 @@ of the random effects. Only \code{exponential()} is
 supported. Defaults to exponential distribution with rate 1.}
 
 \item{random_centered}{for the mixed models, \code{"auto"},
-\code{TRUE}, \code{FALSE}, or one \code{TRUE}/\code{FALSE} per
-random-effect term. See the Random effects section.}
+\code{TRUE}, \code{FALSE}, or \code{TRUE}/\code{FALSE} named by
+grouping factor. See the Random effects section.}
 
 \item{adapt_delta}{for the mixed models, the target acceptance
 rate passed to \code{cmdstanr::sample}.}
@@ -211,11 +211,23 @@ works well when each level has a lot of data, such as large counts
 or many observations per level. Using the wrong form for a term
 slows sampling and causes divergent transitions, but the model is
 the same either way. With \code{random_centered = "auto"}, each
-term is centered when the data on a typical level carry at least 15
-times the information of the prior on the standard deviation. In
+term is centered when the data on a typical level carry more than
+15 times the information of the prior on the standard deviation. In
 simulations, that is about where the centered form starts to sample
 faster. The choice made for each term is stored in the
 \code{random_centered} slot of the fit.
+
+\code{TRUE} or \code{FALSE} forces one form for every term. To set
+the form for some terms only, name the values by grouping factor,
+using the column names in the data. For example,
+\code{random_centered = c(site = TRUE)} centers every term on
+\code{site}. To set the intercept and slope terms on a factor
+separately, use a list named by factor, holding values named by
+coefficient, e.g. \code{list(site = c("(Intercept)" = TRUE, x =
+FALSE))}. The \code{lme4::ranef()} function uses the same names.
+Terms not named are chosen as with \code{"auto"}. For an
+interaction factor such as \code{(1 | site:year)}, the parts can be
+given in any order.
 }
 
 \section{Diagnosing warning and error messages}{

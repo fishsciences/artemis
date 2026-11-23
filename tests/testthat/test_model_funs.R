@@ -194,7 +194,7 @@ test_that("Centered and non-centered random effects give the same model", {
     s = NULL
     for(cen in c(TRUE, FALSE)){
         m = eDNA_lmer(Cq ~ Distance_m + (1|FilterID), eDNA_data, 21.2, -1.5,
-                      random_centered = cen, seed = 1, chains = 2L,
+                      random_centered = cen, seed = 1, chains = 4L,
                       refresh = 0L, show_messages = FALSE)
         expect_equal(unname(m@random_centered), cen)
         s = cbind(s, m@fit$summary(c("rand_sigma", "sigma_ln_eDNA"), "mean")$mean)

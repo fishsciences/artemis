@@ -143,25 +143,59 @@ test_that("Centering is chosen per random-effect term", {
     # 40 filters with 2 rows each, nested in 4 sites with 20 rows each
     d = data.frame(Cq = runif(80, 30, 36), count = rpois(80, 200),
                    filt = gl(40, 2), site = gl(4, 20))
-    md = prep_levels(Cq ~ (1 | filt) + (1 | site), d, normal(),
-                     gen_model_list_lmer, prep_data.lmer)
-    s = setNames(centering_score(md), gen_model_list_lmer(
-        Cq ~ (1 | filt) + (1 | site), d)$group_names)
+    f = Cq ~ (1 | filt) + (1 | site)
+    ml = gen_model_list_lmer(f, d)
+    md = prep_levels(f, d, normal(), gen_model_list_lmer, prep_data.lmer)
+    s = setNames(centering_score(md), ml$group_names)
     expect_gt(s[["(Intercept):site"]], s[["(Intercept):filt"]])
-    expect_equal(as.vector(choose_centered(md)), as.integer(s > 15))
-    expect_equal(as.vector(choose_centered(md, threshold = 0)), c(1L, 1L))
+    expect_equal(as.vector(choose_centered(md, ml)), as.integer(s > 15))
+    expect_equal(as.vector(choose_centered(md, ml, threshold = 0)), c(1L, 1L))
     ## a wider prior on the sd raises every score
-    md2 = prep_levels(Cq ~ (1 | filt) + (1 | site), d, normal(),
-                      gen_model_list_lmer, prep_data.lmer)
+    md2 = md
     md2$rand_sd = md$rand_sd / 2
     expect_equal(centering_score(md2), 4 * centering_score(md))
     ## large counts make every term informative
     mc = prep_levels(count ~ (1 | filt) + (1 | site), d, normal(),
                      gen_model_list_lmer, prep_data.countr)
-    expect_true(all(choose_centered(mc) == 1L))
-    ## explicit choices
-    expect_equal(as.vector(choose_centered(md, FALSE)), c(0L, 0L))
-    expect_equal(as.vector(choose_centered(md, c(TRUE, FALSE))), c(1L, 0L))
-    for(bad in list("yes", NA, c(TRUE, FALSE, TRUE), 1))
-        expect_error(choose_centered(md, bad), "random_centered")
+    expect_true(all(choose_centered(mc, ml) == 1L))
+    expect_equal(as.vector(choose_centered(md, ml, FALSE)), c(0L, 0L))
+})
+
+test_that("Centering choices are named by grouping factor", {
+    set.seed(4)
+    d = data.frame(Cq = runif(80, 30, 36), x = rnorm(80),
+                   filt = gl(40, 2), site = gl(4, 20), yr = gl(2, 1, 80))
+    # lme4 stores filt first (more levels), whatever the formula order
+    f = Cq ~ (1 | site) + (1 | filt)
+    ml = gen_model_list_lmer(f, d)
+    md = prep_levels(f, d, normal(), gen_model_list_lmer, prep_data.lmer)
+    expect_equal(ml$group_factor, c("filt", "site"))
+    # threshold = Inf: every term not named is non-centered
+    expect_equal(as.vector(choose_centered(md, ml, c(site = TRUE), Inf)), c(0L, 1L))
+    expect_equal(as.vector(choose_centered(md, ml, list(filt = TRUE), Inf)), c(1L, 0L))
+    expect_equal(as.vector(choose_centered(md, ml, c(site = FALSE), 0)), c(1L, 0L))
+
+    # per coefficient, as in lme4::ranef()
+    ml = gen_model_list_lmer(Cq ~ (1 + x || site) + (1 | filt), d)
+    i = match(c("(Intercept):site", "x:site", "(Intercept):filt"), ml$group_names)
+    m = match_centered(list(site = c("(Intercept)" = TRUE, x = FALSE)),
+                       ml$group_factor, ml$group_coef)
+    expect_equal(m[i], c(TRUE, FALSE, NA))
+    m = match_centered(list(site = c(x = TRUE)), ml$group_factor, ml$group_coef)
+    expect_equal(m[i], c(NA, TRUE, NA))
+
+    # interaction parts in any order; lme4 names (1 | site/yr) as yr:site
+    ml = gen_model_list_lmer(Cq ~ (1 | site/yr), d)
+    expect_true("yr:site" %in% ml$group_factor)
+    m = match_centered(c("site:yr" = TRUE), ml$group_factor, ml$group_coef)
+    expect_equal(m[ml$group_factor == "yr:site"], TRUE)
+    expect_true(is.na(m[ml$group_factor == "site"]))
+
+    ml = gen_model_list_lmer(Cq ~ (1 + x || site) + (1 | filt), d)
+    bad = list("yes", NA, 1, c(TRUE, FALSE), c(site = NA), c(plot = TRUE),
+               list(site = c(z = TRUE)), list(site = c(TRUE, FALSE)),
+               c(TRUE, site = FALSE))
+    for(b in bad)
+        expect_error(match_centered(b, ml$group_factor, ml$group_coef),
+                     "random_centered", info = deparse(b))
 })

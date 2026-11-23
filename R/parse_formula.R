@@ -46,6 +46,8 @@ gen_model_list_lmer = function(formula, data)
                 rand_x = rand_x,
                 groups = groups,
                 group_names = rt$group_names,
+                group_factor = rt$group_factor,
+                group_coef = rt$group_coef,
                 n_rand = n_rand,
                 n_grp = n_grp))
 }
@@ -104,16 +106,16 @@ gen_model_list_lmer_zip = function(formula, data)
 mk_rand_mat = function(rt)
 {
     mats = lapply(rt$Ztlist, as.matrix)
-    vars = mapply(function(x, var, nm)
-        paste(rep(x, times = nlevels(var)), nm, sep = ":"),
-        x = rt$cnms, var = rt$flist, nm = names(rt$flist),
-        SIMPLIFY = FALSE)
+    # flist has one entry per grouping factor, cnms one per term
+    fl = rt$flist[attr(rt$flist, "assign")]
+    nl = vapply(fl, nlevels, 1L)
+    coefs = unlist(Map(rep, rt$cnms, nl), use.names = FALSE)
+    facs = rep(names(fl), times = lengths(rt$cnms) * nl)
+    vars = paste(coefs, facs, sep = ":")
 
-    group_names = unique(unlist(vars))
-    groups = as.integer(factor(unlist(vars), levels = group_names))
-    var_names = unlist(mapply(function(x, y) paste0(x, "[", rownames(y), "]"),
-                              x = vars, y = mats,
-                              SIMPLIFY = FALSE))
+    group_names = unique(vars)
+    groups = as.integer(factor(vars, levels = group_names))
+    var_names = paste0(vars, "[", unlist(lapply(mats, rownames)), "]")
     rand_mat = do.call(cbind, lapply(mats, t))
     colnames(rand_mat) = var_names
 
@@ -123,6 +125,8 @@ mk_rand_mat = function(rt)
 
     return(list(random_effects = rand_mat[, o, drop = FALSE],
                 groups = groups[o],
-                group_names = group_names))
+                group_names = group_names,
+                group_factor = facs[match(group_names, vars)],
+                group_coef = coefs[match(group_names, vars)]))
 }
 

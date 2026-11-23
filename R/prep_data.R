@@ -52,18 +52,61 @@ centering_score = function(md)
     as.vector(tapply(prec, md$group, median)) / md$rand_sd^2
 }
 
-choose_centered = function(md, random_centered = "auto", threshold = 15)
+choose_centered = function(md, ml, random_centered = "auto", threshold = 15)
 # 1 = centered, 0 = non-centered, one per random-effect term; in the fuzz
 # tests, centered gave more ESS per second above a score of about 12-23
 {
-    n = md$N_grp
-    if(identical(random_centered, "auto"))
-        return(as.array(as.integer(centering_score(md) > threshold)))
-    if(!is.logical(random_centered) || anyNA(random_centered) ||
-       !(length(random_centered) %in% c(1L, n)))
-        stop("random_centered must be \"auto\", TRUE, FALSE, or one TRUE/FALSE ",
-             "per random-effect term (", n, " here)")
-    as.array(as.integer(rep_len(random_centered, n)))
+    user = match_centered(random_centered, ml$group_factor, ml$group_coef)
+    auto = centering_score(md) > threshold
+    as.array(as.integer(ifelse(is.na(user), auto, user)))
+}
+
+match_centered = function(spec, factors, coefs)
+# per-term TRUE/FALSE from random_centered, NA where left to "auto"; names
+# are grouping factors, as in lme4::ranef()
+{
+    if(identical(spec, "auto"))
+        return(rep(NA, length(factors)))
+    if(is.logical(spec) && length(spec) == 1L && !is.na(spec) && is.null(names(spec)))
+        return(rep(spec, length(factors)))
+    if(is.null(names(spec)) || any(names(spec) == ""))
+        stop("random_centered must be \"auto\", TRUE, FALSE, or TRUE/FALSE ",
+             "named by grouping factor, e.g. c(site = TRUE)")
+    ans = rep(NA, length(factors))
+    key = factor_key(factors)
+    for(nm in names(spec)){
+        i = key == factor_key(nm)
+        if(!any(i))
+            stop("random_centered: no grouping factor '", nm, "'; the model has ",
+                 toString(unique(factors)))
+        ans[i] = factor_centered(spec[[nm]], coefs[i], nm)
+    }
+    ans
+}
+
+factor_centered = function(x, coefs, factor)
+# one factor's setting: TRUE/FALSE for all its terms, or named by coefficient
+{
+    if(!is.logical(x) || !length(x) || anyNA(x))
+        stop("random_centered: the setting for '", factor, "' must be TRUE/FALSE")
+    if(is.null(names(x))){
+        if(length(x) != 1L)
+            stop("random_centered: name the values for '", factor,
+                 "' by term, e.g. c(\"(Intercept)\" = TRUE, x = FALSE)")
+        return(rep(x, length(coefs)))
+    }
+    bad = setdiff(names(x), coefs)
+    if(length(bad))
+        stop("random_centered: '", factor, "' has no term ", toString(bad),
+             "; its terms are ", toString(coefs))
+    unname(x[coefs])
+}
+
+factor_key = function(x)
+# interaction factors match in any order, e.g. site:yr and yr:site
+{
+    vapply(strsplit(x, ":", fixed = TRUE),
+           function(p) paste(sort(p), collapse = ":"), "")
 }
 
 prep_data.sim = function(mod_list,
