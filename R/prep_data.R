@@ -34,18 +34,17 @@ add_rand_components = function(mod_list, model_data, rand_sd)
     model_data
 }
 
-centering_score = function(md, est = rand_sd_fit(md))
+centering_score = function(md, est = rand_sd_fit(md, wd), wd = working_data(md))
 # per random-effect term: data precision of a typical effect times the
 # term's sd squared, i.e. how much more the data say about each effect
 # than the spread of the effects does. The sd and residual variance come
 # from a quick lme4 fit; without one, the prior mean sd and the total
 # variance stand in, which overstate the score when the sd is small
 {
-    wd = working_data(md)
-    resid_var = if(is.null(est)) wd$var else est$sigma^2
-    sds = if(is.null(est)) rep(1 / md$rand_sd, md$N_grp) else est$sd
-    prec = colSums(wd$w * wd$xr^2) / resid_var
-    as.vector(tapply(prec, md$group, median)) * sds^2
+    if(is.null(est))
+        est = list(sd = rep(1 / md$rand_sd, md$N_grp), sigma = sqrt(wd$var))
+    prec = colSums(wd$w * wd$xr^2) / est$sigma^2
+    as.vector(tapply(prec, md$group, median)) * est$sd^2
 }
 
 working_data = function(md)
@@ -55,9 +54,9 @@ working_data = function(md)
     if(is.null(md$y_obs))
         return(list(y = log(md$y + 0.5), w = md$y + 0.5, var = 1,
                     x = md$X, xr = md$X_r))
-    v = if(md$N_obs > 1L) var(as.vector(md$y_obs)) else NA
+    v = var(as.vector(md$y_obs))
     list(y = as.vector(md$y_obs), w = rep(1, md$N_obs),
-         var = if(is.na(v) || v <= 0) Inf else v,
+         var = if(isTRUE(v > 0)) v else Inf,
          x = md$X_obs, xr = md$X_obs_r)
 }
 
@@ -67,18 +66,16 @@ rand_sd_fit = function(md, wd = working_data(md))
 {
     if(length(wd$y) < 3L)
         return(NULL)
-    d = term_frame(wd$xr, md$group)
-    d$y = wd$y
-    d$w = wd$w
+    d = term_frame(data.frame(y = wd$y, w = wd$w), wd$xr, md$group)
     if(ncol(wd$x))
         d$X = wd$x
     k = seq_len(md$N_grp)
-    f = paste("y ~", if(md$has_inter) "1" else "0", if(ncol(wd$x)) "+ X",
-              "+", paste0("(0 + v", k, " | f", k, ")", collapse = " + "))
+    f = reformulate(c(if(ncol(wd$x)) "X", sprintf("(0 + v%d | f%d)", k, k)), "y",
+                    intercept = as.logical(md$has_inter))
     ctrl = lmerControl(check.nobs.vs.nlev = "ignore", check.nobs.vs.nRE = "ignore",
                        check.nlev.gtr.1 = "ignore", calc.derivs = FALSE)
     fit = tryCatch(suppressMessages(suppressWarnings(
-        lmer(as.formula(f), d, weights = w, control = ctrl))), error = function(e) NULL)
+        lmer(f, d, weights = w, control = ctrl))), error = function(e) NULL)
     if(is.null(fit))
         return(NULL)
     vc = VarCorr(fit)
@@ -86,11 +83,10 @@ rand_sd_fit = function(md, wd = working_data(md))
          sigma = attr(vc, "sc"))
 }
 
-term_frame = function(xr, group)
-# one grouping factor and one covariate per random term, rebuilt from the
-# term's columns (an indicator, or a covariate times an indicator)
+term_frame = function(d, xr, group)
+# adds one grouping factor and one covariate per random term to d, rebuilt
+# from the term's columns (an indicator, or a covariate times an indicator)
 {
-    d = data.frame(row = seq_len(nrow(xr)))
     for(g in sort(unique(group))){
         cols = xr[, group == g, drop = FALSE]
         d[[paste0("f", g)]] = factor(max.col(abs(cols), ties.method = "first"))
@@ -105,22 +101,23 @@ choose_centered = function(md, ml, random_centered = "auto", threshold = 15)
 # centered rand_sigma ESS per second wins from a score of about 2-5
 {
     user = match_centered(random_centered, ml$group_factor, ml$group_coef)
-    auto = centering_score(md) > threshold
-    as.array(as.integer(ifelse(is.na(user), auto, user)))
+    if(anyNA(user))
+        user[is.na(user)] = (centering_score(md) > threshold)[is.na(user)]
+    as.array(as.integer(user))
 }
 
 match_centered = function(spec, factors, coefs)
 # per-term TRUE/FALSE from random_centered, NA where left to "auto"; names
 # are grouping factors, as in lme4::ranef()
 {
+    ans = rep(NA, length(factors))
     if(identical(spec, "auto"))
-        return(rep(NA, length(factors)))
+        return(ans)
     if(is.logical(spec) && length(spec) == 1L && !is.na(spec) && is.null(names(spec)))
         return(rep(spec, length(factors)))
     if(is.null(names(spec)) || any(names(spec) == ""))
         stop("random_centered must be \"auto\", TRUE, FALSE, or TRUE/FALSE ",
              "named by grouping factor, e.g. c(site = TRUE)")
-    ans = rep(NA, length(factors))
     key = factor_key(factors)
     for(nm in names(spec)){
         i = key == factor_key(nm)
