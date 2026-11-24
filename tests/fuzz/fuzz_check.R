@@ -89,13 +89,20 @@ replicate_health = function(r)
     data.frame(mode = r$mode, model = r$model, seed = r$seed,
                error = !is.na(r$error), n_reject = r$n_reject,
                divergent = d[1] > 0, rhat_bad = d[3] > 1.05,
-               ess_low = d[4] < 100, seconds = r$seconds)
+               ess_low = d[4] < 100, seconds = r$seconds, cens = r$cens)
 }
 
-health_table = function(res, max_div = 0.05)
+heavy_censored = function(h, max_cens = 0.95)
+# such Cq data carry almost no information, so divergences are expected
+{
+    !is.na(h$cens) & h$cens >= max_cens
+}
+
+health_table = function(h, max_div = 0.05)
 # per model and mode: fit errors, sampler problems, run time
 {
-    h = do.call(rbind, lapply(res, replicate_health))
+    if(!nrow(h))
+        return(NULL)
     g = split(h, list(h$mode, h$model), drop = TRUE)
     st = do.call(rbind, lapply(g, health_stats))
     st$status = ifelse(st$errors > 0, "FAIL",

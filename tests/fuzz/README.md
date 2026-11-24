@@ -106,7 +106,7 @@ ARTEMIS_FUZZ=true Rscript -e 'testthat::test_file("tests/testthat/test_fuzz.R", 
 Rscript tests/fuzz/report_fuzz.R --out fuzz_results
 ```
 
-The report prints four tables and writes rank histograms to
+The report prints five tables and writes rank histograms to
 `fuzz_results/ranks.pdf`. It ends with an overall result. A FAIL
 means a check failed, and the report exits with status 1. Flags and
 outliers are listed for review but do not change the exit status.
@@ -117,6 +117,10 @@ outliers are listed for review but do not change the exit status.
   the sampler could not explore the posterior), R-hat (a convergence
   measure) above 1.05, or bulk ESS (effective sample size) below 100.
   Any fit error is a FAIL. A divergence rate above 5% is a FLAG.
+- A second fit health table lists the Cq fits with 95% or more of
+  the values censored. These data sets carry almost no information,
+  and their fits often diverge for that reason alone. Fit errors in
+  this table are still a FAIL, but divergences are not flagged.
 - Parameter recovery pools parameters by type, such as `beta` or
   `rand_sigma`. It uses one parameter of each type per fit, so the
   pooled values are independent. It reports 50% and 90% interval
