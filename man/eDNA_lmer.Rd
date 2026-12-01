@@ -125,7 +125,7 @@ compiled models when they were not compiled at install. See
 returned by \code{R_user_dir()}.}
 
 \item{...}{additional arguments passed to
-\code{\link[cmdstanr]{sample}}}
+\code{\link[cmdstanr]{sample}}, such as \code{init}}
 
 \item{prior_random_variance}{the prior on the standard deviation
 of the random effects. Only \code{exponential()} is
@@ -137,9 +137,6 @@ rate passed to \code{cmdstanr::sample}.}
 \item{prior_zinf_intercept}{for the zero-inflated models, a normal
 prior from \code{normal()} on the zero-inflation intercept,
 i.e. the log-odds that a sample is not a structural zero.}
-
-\item{init}{starting values passed to \code{cmdstanr::sample}. See
-the section on diagnosing warnings for the count-model default.}
 }
 \value{
 S4 object, with the following slots:

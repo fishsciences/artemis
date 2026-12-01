@@ -126,8 +126,6 @@ eDNA_lm = function(formula, data,
 ##'     i.e. the log-odds that a sample is not a structural zero.
 ##' @param adapt_delta for the mixed models, the target acceptance
 ##'     rate passed to \code{cmdstanr::sample}.
-##' @param init starting values passed to \code{cmdstanr::sample}. See
-##'     the section on diagnosing warnings for the count-model default.
 ##' @param priors named list such as created by
 ##'     \code{rstanarm::normal}. The list must contain elements named
 ##'     "location" and "scale", which are the location and scale for a
@@ -145,7 +143,7 @@ eDNA_lm = function(formula, data,
 ##'     "artemis_cache_dir", otherwise defaults to the directory
 ##'     returned by \code{R_user_dir()}.
 ##' @param ... additional arguments passed to
-##'     \code{\link[cmdstanr]{sample}}
+##'     \code{\link[cmdstanr]{sample}}, such as \code{init}
 ##' @return S4 object, with the following slots:
 ##' \describe{
 ##' \item{intercept}{array, the posterior estimates for the
