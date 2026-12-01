@@ -18,9 +18,9 @@
 #' @import ggplot2
 #' @import loo
 #' @import cmdstanr
-#' @importFrom stats model.matrix model.response model.frame pnorm quantile rnorm terms sd delete.response formula dpois reformulate var
+#' @importFrom stats model.matrix model.response model.frame pnorm quantile rnorm terms sd delete.response formula dpois
 #' @importFrom graphics lines segments plot
-#' @importFrom lme4 lFormula lmerControl ranef lmer VarCorr
+#' @importFrom lme4 lFormula lmerControl ranef
 #' @importFrom reformulas nobars
 #' @importFrom loo waic
 #' @importFrom utils head

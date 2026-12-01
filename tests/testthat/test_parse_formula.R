@@ -35,9 +35,8 @@ test_that("lmer model.list", {
     d = gen_model_list_lmer(mpg ~ cyl + (1|cyl), mtcars)
 
     expect_is(d, "list")
-    expect_true(length(d) == 9)
-    expect_true(all(names(d) %in% c("y", "x", "rand_x", "groups", "group_names",
-                                    "group_factor", "group_coef", "n_rand", "n_grp")))
+    expect_true(length(d) == 7)
+    expect_true(all(names(d) %in% c("y", "x", "rand_x", "groups", "group_names", "n_rand", "n_grp")))
     expect_true(length(d$groups) == ncol(d$rand_x))
     expect_true(ncol(d$x) == 2)
 
@@ -47,18 +46,16 @@ test_that("lmer model.list", {
     d = gen_model_list_lmer(mpg ~ cyl + am + (1|cyl/am), mtcars)
 
     expect_is(d, "list")
-    expect_true(length(d) == 9)
-    expect_true(all(names(d) %in% c("y", "x", "rand_x", "groups", "group_names",
-                                    "group_factor", "group_coef", "n_rand", "n_grp")))
+    expect_true(length(d) == 7)
+    expect_true(all(names(d) %in% c("y", "x", "rand_x", "groups", "group_names", "n_rand", "n_grp")))
     expect_true(length(d$groups) == ncol(d$rand_x))
     expect_true(ncol(d$x) == 3)
 
     d = gen_model_list_lmer(mpg ~ factor(cyl) + factor(am) + (1|cyl/am), mtcars)
 
     expect_is(d, "list")
-    expect_true(length(d) == 9)
-    expect_true(all(names(d) %in% c("y", "x", "rand_x", "groups", "group_names",
-                                    "group_factor", "group_coef", "n_rand", "n_grp")))
+    expect_true(length(d) == 7)
+    expect_true(all(names(d) %in% c("y", "x", "rand_x", "groups", "group_names", "n_rand", "n_grp")))
     expect_true(length(d$groups) == ncol(d$rand_x))
     expect_true(ncol(d$x) == 4)
 
@@ -112,7 +109,6 @@ test_that("Several terms on one factor mix with other factors", {
                      c(4L, 3L, 3L))
         expect_equal(sub("\\[.*", "", unname(colnames(ml$rand_x))),
                      ml$group_names[ml$groups])
-        expect_equal(paste(ml$group_coef, ml$group_factor, sep = ":"), ml$group_names)
     }
 })
 

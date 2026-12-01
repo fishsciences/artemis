@@ -41,9 +41,6 @@ zero-inflated models}
 \item{\code{random_groups}}{names of the random effect groups, one per
 estimated standard deviation}
 
-\item{\code{random_centered}}{whether each random effect group used the
-centered form, named by group}
-
 \item{\code{fit}}{the result from cmdstanr::sample}
 }}
 

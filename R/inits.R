@@ -27,10 +27,8 @@ rand_init = function(md, chain_id)
 # each term starts out moving the log mean by about 1 or less
 {
     s = as.vector(tapply(col_scale(md$X_r), md$group, max))
-    n_raw = md$grp_size - 1L
-    raw_scale = rep(ifelse(md$centered == 1L, 1 / s, 1), n_raw)
     list(rand_sigma = as.array((0.3 + 0.2 * spread(md$N_grp, chain_id)) / s),
-         rand_betas_raw = as.array(spread(sum(n_raw), chain_id) * raw_scale))
+         rand_betas_raw = as.array(spread(sum(md$grp_size - 1L), chain_id)))
 }
 
 col_scale = function(x)

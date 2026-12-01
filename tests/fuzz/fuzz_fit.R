@@ -12,8 +12,7 @@ fit_fun = function(model)
            count_lm = eDNA_count_lm, count_lmer = eDNA_count_lmer)
 }
 
-fit_args = function(sc, chains, iter, output_dir, seed, centered = NA)
-# centered: NA uses the package default; otherwise "auto", TRUE or FALSE
+fit_args = function(sc, chains, iter, output_dir, seed)
 {
     args = list(formula = sc$formula, data = sc$data,
                 chains = chains, parallel_chains = 1L,
@@ -24,8 +23,6 @@ fit_args = function(sc, chains, iter, output_dir, seed, centered = NA)
         args = c(args, list(std_curve_alpha = sc$std_alpha,
                             std_curve_beta = sc$std_beta,
                             upper_Cq = sc$upper_Cq))
-    if(is_random(sc$model) && !is.na(centered))
-        args$random_centered = centered
     c(args, sc$priors)
 }
 
@@ -92,29 +89,27 @@ recover_params = function(fit, truth)
     i = match(stan_names[match(p$label, labels)], s$variable)
     p$rhat = s$rhat[i]
     p$ess = s$ess_bulk[i]
-    list(params = p, diag = fit_diagnostics(fit, s),
-         centered = fit@random_centered)
+    list(params = p, diag = fit_diagnostics(fit, s))
 }
 
-fit_scenario = function(sc, seed, chains = 4L, iter = 1000L, centered = NA,
+fit_scenario = function(sc, seed, chains = 4L, iter = 1000L,
                         output_dir = tempfile("fuzz_"))
 # fit and summarize; CmdStan CSV files are removed afterwards
 {
     dir.create(output_dir, recursive = TRUE)
     on.exit(unlink(output_dir, recursive = TRUE))
-    args = fit_args(sc, chains, iter, output_dir, seed, centered)
+    args = fit_args(sc, chains, iter, output_dir, seed)
     fit = suppressMessages(suppressWarnings(do.call(fit_fun(sc$model), args)))
     recover_params(fit, sc$truth)
 }
 
-run_replicate = function(seed, model, mode, chains = 4L, iter = 1000L,
-                         centered = NA)
+run_replicate = function(seed, model, mode, chains = 4L, iter = 1000L)
 # one simulate-fit-summarize cycle; errors are returned, not thrown
 {
     set.seed(seed)
     sc = make_scenario(model, mode)
     t0 = proc.time()[["elapsed"]]
-    res = tryCatch(fit_scenario(sc, seed, chains, iter, centered),
+    res = tryCatch(fit_scenario(sc, seed, chains, iter),
                    error = conditionMessage)
     err = if(is.character(res)) res else NA_character_
     list(seed = seed, model = model, mode = mode,
@@ -123,7 +118,6 @@ run_replicate = function(seed, model, mode, chains = 4L, iter = 1000L,
          cens = if(is_count(model)) NA else mean(sc$data$Cq >= sc$upper_Cq),
          scenario = sc, error = err,
          params = if(is.na(err)) res$params, diag = if(is.na(err)) res$diag,
-         centered = if(is.na(err)) res$centered,
          seconds = proc.time()[["elapsed"]] - t0)
 }
 

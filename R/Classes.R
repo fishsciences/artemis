@@ -125,8 +125,6 @@ p_detect = function(y, thresh)
 ##' @slot random_names names of the random effects, one per level
 ##' @slot random_groups names of the random effect groups, one per
 ##'     estimated standard deviation
-##' @slot random_centered whether each random effect group used the
-##'     centered form, named by group
 ##' @slot fit the result from cmdstanr::sample
 ##'
 ##' @export
@@ -139,7 +137,6 @@ setClass("eDNA_model",
                    xz = "data.frame", # for zero-infl
                    random_names = "character", # for mixed models
                    random_groups = "character",
-                   random_centered = "logical",
                    std_curve_alpha = "numeric", std_curve_beta = "numeric",
                    upper_Cq = "numeric",
                    fit = "ANY"))

@@ -55,9 +55,7 @@ importFrom(graphics,
   segments
 )
 importFrom(lme4,
-  VarCorr,
   lFormula,
-  lmer,
   lmerControl,
   ranef
 )
@@ -72,11 +70,9 @@ importFrom(stats,
   model.response,
   pnorm,
   quantile,
-  reformulate,
   rnorm,
   sd,
-  terms,
-  var
+  terms
 )
 importFrom(tools,
   R_user_dir,

@@ -44,19 +44,6 @@ transitions by roughly half, less so for `eDNA_count_lmer()` with
 large counts. Fits take about a third longer, including in the power
 functions that use `eDNA_lmer()`.
 
-The mixed models have a new argument, `random_centered`, that chooses
-how each random-effect term is sampled. The non-centered form, which
-earlier versions always used, works well when the data on each level
-are weak compared with how much the levels differ. The centered form
-works well when the data on each level are strong by that measure.
-Both forms give the same model. The default, `"auto"`, picks a form
-for each term from the data and a quick `lme4` estimate of the term's
-standard deviation. `TRUE` or `FALSE`
-forces one form. Values named by grouping factor, such as
-`c(site = TRUE)`, set the form for those terms and leave the rest to
-`"auto"`. The choice for each term is stored in the new
-`random_centered` slot of the fit.
-
 The count models, `eDNA_count_lm()` and `eDNA_count_lmer()`, now
 start each chain near the data. CmdStan's default starting values
 could put the log mean in the hundreds when a predictor had large

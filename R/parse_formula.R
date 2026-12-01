@@ -46,8 +46,6 @@ gen_model_list_lmer = function(formula, data)
                 rand_x = rand_x,
                 groups = groups,
                 group_names = rt$group_names,
-                group_factor = rt$group_factor,
-                group_coef = rt$group_coef,
                 n_rand = n_rand,
                 n_grp = n_grp))
 }
@@ -125,8 +123,6 @@ mk_rand_mat = function(rt)
 
     return(list(random_effects = rand_mat[, o, drop = FALSE],
                 groups = groups[o],
-                group_names = group_names,
-                group_factor = facs[match(group_names, vars)],
-                group_coef = coefs[match(group_names, vars)]))
+                group_names = group_names))
 }
 

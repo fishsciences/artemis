@@ -53,37 +53,12 @@ eDNA_lm = function(formula, data,
 ##' between the intercepts and slopes. It is the same model as
 ##' \code{(1 + x || site)}.
 ##'
-##' Each term can be sampled in one of two equivalent forms. The
-##' non-centered form samples standardized effects and scales them by
-##' the term's standard deviation. It works well when the data on each
-##' level are weak compared with how much the levels differ. The
-##' centered form samples the effects directly. It works well when the
-##' data on each level are strong compared with how much the levels
-##' differ, such as large counts or many observations per level for
-##' levels that differ a lot. Using the wrong form for a term slows
-##' sampling and causes divergent transitions, but the model is the
-##' same either way.
-##'
-##' With \code{random_centered = "auto"}, each term is centered when
-##' the data on a typical level carry more than 15 times the
-##' information that the spread of the effects does. The spread comes
-##' from a quick fit of the same random effects with \code{lme4},
-##' leaving out censored values. If that fit fails, the prior mean of
-##' the standard deviation is used instead. In simulations, this cutoff
-##' gave the fewest divergent transitions. The choice made for each
-##' term is stored in the \code{random_centered} slot of the fit.
-##'
-##' \code{TRUE} or \code{FALSE} forces one form for every term. To set
-##' the form for some terms only, name the values by grouping factor,
-##' using the column names in the data. For example,
-##' \code{random_centered = c(site = TRUE)} centers every term on
-##' \code{site}. To set the intercept and slope terms on a factor
-##' separately, use a list named by factor, holding values named by
-##' coefficient, e.g. \code{list(site = c("(Intercept)" = TRUE, x =
-##' FALSE))}. The \code{lme4::ranef()} function uses the same names.
-##' Terms not named are chosen as with \code{"auto"}. For an
-##' interaction factor such as \code{(1 | site:year)}, the parts can be
-##' given in any order.
+##' The effects are sampled in the non-centered form, as in rstanarm
+##' and brms. The sampler draws standardized effects and scales them by
+##' the term's standard deviation. This form samples well when the data
+##' on each level are weak compared with how much the levels differ.
+##' When the data on each level are strong, such as large counts, the
+##' standard deviations mix more slowly and need more draws.
 ##'
 ##' @section Diagnosing warning and error messages:
 ##' 
@@ -153,9 +128,6 @@ eDNA_lm = function(formula, data,
 ##'     rate passed to \code{cmdstanr::sample}.
 ##' @param init starting values passed to \code{cmdstanr::sample}. See
 ##'     the section on diagnosing warnings for the count-model default.
-##' @param random_centered for the mixed models, \code{"auto"},
-##'     \code{TRUE}, \code{FALSE}, or \code{TRUE}/\code{FALSE} named by
-##'     grouping factor. See the Random effects section.
 ##' @param priors named list such as created by
 ##'     \code{rstanarm::normal}. The list must contain elements named
 ##'     "location" and "scale", which are the location and scale for a
@@ -216,7 +188,6 @@ eDNA_lmer = function(formula, data,
                      prior_intercept = normal(location = -15, scale = 10),
                      priors = normal(),
                      prior_random_variance = exponential(),
-                     random_centered = "auto",
                      adapt_delta = 0.95,
                      cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                      ...)
@@ -229,7 +200,6 @@ eDNA_lmer = function(formula, data,
                    prior_intercept = prior_intercept,
                    priors = priors,
                    prior_random_variance = prior_random_variance,
-                   random_centered = random_centered,
                    cache_dir = cache_dir,
                    adapt_delta = adapt_delta,
                    ...)
@@ -258,7 +228,6 @@ load_slots_model = function(obj, model_type, formula, ml, md,
   if(model_type %in% c("lmer", "zero_inf_lmer", "countr")){
     obj@random_names = colnames(ml$rand_x)
     obj@random_groups = ml$group_names
-    obj@random_centered = setNames(as.logical(md$centered), ml$group_names)
   }
   if(model_type %in% c("zero_inf_lm", "zero_inf_lmer")){
     obj@xz = as.data.frame(md$Xz)
@@ -299,7 +268,6 @@ eDNA_zinf_lmer = function(formula, data,
                           priors = normal(),
                           prior_random_variance = exponential(),
                           prior_zinf_intercept = normal(location = 0, scale = 1.5),
-                          random_centered = "auto",
                           adapt_delta = 0.95,
                           cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                           ...)
@@ -315,7 +283,6 @@ eDNA_zinf_lmer = function(formula, data,
                  priors = priors,
                  prior_random_variance = prior_random_variance,
                  prior_zinf_intercept = prior_zinf_intercept,
-                 random_centered = random_centered,
                  cache_dir = cache_dir,
                  adapt_delta = adapt_delta,
                  ...)
@@ -349,7 +316,6 @@ eDNA_count_lmer = function(formula, data,
                            prior_intercept = normal(location = 3, scale = 5),
                            priors = normal(),
                            prior_random_variance = exponential(),
-                           random_centered = "auto",
                            adapt_delta = 0.95,
                            cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                            ...)
@@ -364,7 +330,6 @@ eDNA_count_lmer = function(formula, data,
                  prior_intercept = prior_intercept,
                  priors = priors,
                  prior_random_variance = prior_random_variance,
-                 random_centered = random_centered,
                  cache_dir = cache_dir,
                  adapt_delta = adapt_delta,
                  ...)
@@ -381,7 +346,6 @@ eDNA_lm_shared = function(model_type,
                           priors = normal(),
                           prior_random_variance = exponential(),
                           prior_zinf_intercept = normal(location = 0, scale = 1.5),
-                          random_centered = "auto",
                           cache_dir = getOption("artemis_cache_dir", R_user_dir("artemis", "cache")),
                           init = count_init(md, model_type),
                           ...)
@@ -397,8 +361,6 @@ eDNA_lm_shared = function(model_type,
                           prior_b = priors, rand_sd = prior_random_variance)
     md$prior_nz_int_mu = prior_zinf_intercept$location
     md$prior_nz_int_sd = prior_zinf_intercept$scale
-    if(!is.null(md$N_grp))
-        md$centered = choose_centered(md, ml, random_centered)
     warn_censored(md)
     fit = run_model(model = md_pars$mod,
                     data = md, init = init, ...)
